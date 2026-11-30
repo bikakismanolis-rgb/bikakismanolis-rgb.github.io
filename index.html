@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Benchio: production management (MRP) for workshops, designed and built by Emmanouil (Manolis) Bikakis with AI coding agents.">
+<meta property="og:title" content="Building Benchio">
+<meta property="og:description" content="Production management for workshops, designed and built by Emmanouil (Manolis) Bikakis with AI coding agents.">
+<meta property="og:image" content="https://bikakismanolis-rgb.github.io/production.jpg">
+<meta property="og:url" content="https://bikakismanolis-rgb.github.io/">
+<meta name="twitter:card" content="summary_large_image">
+<title>Building Benchio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a workshop job ticket. Narrow reading column, ticket-style header, stage bar as the recurring motif. */
+:root {
+  --bg: #f3f4f1;
+  --paper: #ffffff;
+  --ink: #1d2320;
+  --muted: #5b655f;
+  --line: #d6dbd5;
+  --accent: #2f6b57;      /* machine-paint green */
+  --accent-ink: #ffffff;
+  --mark: #b9781a;        /* carpenter's pencil */
+  --wait: #c2412d;        /* stage colours used by the app: red, orange, green */
+  --work: #d9822b;
+  --done: #3c8a4f;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --text: "IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141917; --paper: #1c2320; --ink: #e8ece9; --muted: #a3ada7; --line: #2f3833;
+    --accent: #6fbf9f; --accent-ink: #0f1513; --mark: #e2a94e;
+    --wait: #e2705c; --work: #eba35a; --done: #6cc183; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141917; --paper: #1c2320; --ink: #e8ece9; --muted: #a3ada7; --line: #2f3833;
+  --accent: #6fbf9f; --accent-ink: #0f1513; --mark: #e2a94e;
+  --wait: #e2705c; --work: #eba35a; --done: #6cc183; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--text); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+}
+.wrap { max-width: 980px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h2 { font-size: 1.6rem; font-weight: 800; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+p { margin: 0; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+.label { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+/* Ticket header */
+.ticket {
+  margin-top: 28px; background: var(--paper); border: 1px solid var(--line); border-radius: 6px;
+  display: grid; grid-template-columns: 1fr auto; gap: 24px; padding: 28px;
+}
+.ticket .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 14px; }
+.ticket h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); font-weight: 800; letter-spacing: -.01em; }
+.ticket .lede { margin-top: 12px; font-size: 1.15rem; max-width: 56ch; color: var(--ink); }
+.ticket .by { margin-top: 14px; color: var(--muted); max-width: 60ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.btn { display: inline-block; padding: 10px 16px; border-radius: 4px; font-weight: 600; text-decoration: none; border: 1px solid var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.ghost { color: var(--accent); background: transparent; }
+.stub { border-left: 2px dashed var(--line); padding-left: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-width: 150px; }
+.qr { width: 112px; height: 112px; display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; }
+.qr i { background: var(--ink); border-radius: 1px; }
+.qr i.o { background: transparent; }
+.code128 { font-family: var(--mono); font-size: .9rem; letter-spacing: .12em; }
+.bars { display: flex; gap: 1px; height: 26px; align-items: stretch; }
+.bars b { background: var(--ink); }
+
+/* Stage bar motif */
+.stagebar { margin-top: 26px; }
+.bar { display: flex; height: 14px; border-radius: 3px; overflow: hidden; }
+.bar span:nth-child(1) { flex: 3; background: var(--wait); }
+.bar span:nth-child(2) { flex: 5; background: var(--work); }
+.bar span:nth-child(3) { flex: 4; background: var(--done); }
+.barlegend { display: flex; justify-content: space-between; margin-top: 6px; font-family: var(--mono); font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+section { margin-top: 56px; }
+section > .label { display: block; margin-bottom: 8px; }
+.intro { max-width: 66ch; margin-top: 12px; color: var(--ink); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin-top: 22px; }
+.mod { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; min-width: 0; }
+.mod h3 { display: flex; align-items: baseline; gap: 10px; }
+.mod h3 .code { font-family: var(--mono); font-size: .75rem; color: var(--mark); font-weight: 500; }
+.mod ul { margin: 10px 0 0; padding-left: 18px; color: var(--ink); }
+.mod li { margin: 4px 0; }
+
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-top: 22px; }
+figure { margin: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+figure img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--line); }
+figcaption { padding: 10px 14px; font-size: .92rem; color: var(--muted); }
+
+.method { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; margin-top: 22px; }
+.rules { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.rules li { padding-left: 16px; border-left: 3px solid var(--mark); }
+.rules strong { display: block; }
+.stack { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chip { font-family: var(--mono); font-size: .82rem; padding: 4px 9px; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); }
+
+.quote { margin-top: 18px; font-size: 1.1rem; max-width: 62ch; }
+.contact { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 24px; display: grid; gap: 10px; }
+.contact .row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+.copy { font: inherit; font-size: .85rem; padding: 3px 9px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--ink); cursor: pointer; }
+footer { margin-top: 40px; color: var(--muted); font-size: .85rem; }
+
+@media (max-width: 720px) {
+  .ticket { grid-template-columns: 1fr; padding: 22px; }
+  .stub { border-left: 0; border-top: 2px dashed var(--line); padding: 18px 0 0; flex-direction: row; justify-content: flex-start; }
+  .method { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bar span { transition: flex .6s ease; }
+}
+
+html{-webkit-text-size-adjust:100%} body{margin:0} img{max-width:100%} [hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="ticket" aria-label="Project summary">
+    <div>
+      <div class="meta">
+        <span class="label">Personal project</span>
+        <span class="label">Live since 2026</span>
+        <span class="label">Greek · English</span>
+      </div>
+      <h1>Benchio</h1>
+      <p class="lede">Production management (MRP) for workshops: joinery, furniture, metal and any other workshop, from one person to large teams.</p>
+      <p class="by">Designed and built by Emmanouil (Manolis) Bikakis, outside working hours. I wrote the specifications, made every product decision, directed AI coding agents (Claude Code) under written rules, and tested each phase myself.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://benchio.vercel.app/welcome" target="_blank" rel="noopener">Open the live app</a>
+        <a class="btn ghost" href="https://www.linkedin.com/in/emmanouil-manolis-bikakis-4269b524a" target="_blank" rel="noopener">LinkedIn</a>
+      </div>
+      <div class="stagebar" aria-label="How an order moves: waiting, in the workshop stages, ready">
+        <div class="bar"><span></span><span></span><span></span></div>
+        <div class="barlegend"><span>Example order · Waiting 3</span><span>In stages 5</span><span>Ready 4</span></div>
+      </div>
+    </div>
+    <div class="stub" aria-hidden="true">
+      <div class="qr" id="qr"></div>
+      <div>
+        <div class="bars" id="bars"></div>
+        <div class="code128">1042-3</div>
+      </div>
+    </div>
+  </header>
+
+  <section aria-labelledby="what">
+    <span class="label">What it is</span>
+    <h2 id="what">Orders, production from bench to bench, stock and costs, on one screen</h2>
+    <p class="intro">Many companies share one app and each sees only its own data. Language, country, currency, time zone and VAT rates are set per company. It runs in the browser on a computer, tablet or phone, and installs like an app. Companies sign up on their own, get 14 days free, then pay €29 a month per company.</p>
+    <div class="grid">
+      <div class="mod">
+        <h3>Sales <span class="code">PHASE 2</span></h3>
+        <ul>
+          <li>Customers, projects, quotes and orders with lines</li>
+          <li>Quote to order with one press</li>
+          <li>Import orders from Excel or CSV, with a preview of errors per row and Undo</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h3>Production <span class="code">PHASE 3</span></h3>
+        <ul>
+          <li>Each company's own stages; every move is recorded in a history</li>
+          <li>Job ticket with QR and Code 128 for each order and line</li>
+          <li>Bench mode on a tablet: craftsmen sign in with a 4-digit PIN, no account</li>
+          <li>The bench keeps working when the internet drops and sends the moves later</li>
+          <li>Planning by drag and drop, job assignments and time per job</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h3>Stock and costs <span class="code">PHASE 4</span></h3>
+        <ul>
+          <li>Materials, semi-finished goods and products with recipes (BOM)</li>
+          <li>Purchases, receipts and "to buy" from what open orders need</li>
+          <li>Cost per product and order, estimate and actual, with "how is this worked out?"</li>
+          <li>Material requests from the bench, offcuts kept for reuse, customer-supplied material</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h3>The team <span class="code">ROLES</span></h3>
+        <ul>
+          <li>Invite people with a link; owner, admin, member and bench roles</li>
+          <li>Prices are seen only by the people you choose, never by the bench</li>
+          <li>Installers see the latest drawings on their phone and mark deliveries done with a photo</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h3>Day to day <span class="code">TASKS · REPORTS</span></h3>
+        <ul>
+          <li>Tasks with checklists, a calendar and phone notifications</li>
+          <li>Payments per order and what is still owed</li>
+          <li>Open-order value and Excel export</li>
+        </ul>
+      </div>
+      <div class="mod">
+        <h3>Suppliers <span class="code">PURCHASING</span></h3>
+        <ul>
+          <li>Record the supplier's document against what arrived</li>
+          <li>Differences in quantity and price shown line by line</li>
+          <li>Optional automatic email to the supplier about the differences</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="screens" id="screens-section">
+    <span class="label">Screens</span>
+    <h2 id="screens">From the live app, with sample data</h2>
+    <div class="shots" id="shots">
+      <figure>
+        <img src="production.jpg" alt="Production board with columns for Waiting and each workshop stage, order cards with coloured progress bars, late and stuck markers" width="1536" height="639" loading="lazy">
+        <figcaption><strong>Production board.</strong> Every order moves from stage to stage; late and stuck jobs are marked, and the bottleneck stage is named.</figcaption>
+      </figure>
+      <figure>
+        <img src="cost.jpg" alt="Cost of 1 piece dialog showing each material, waste, price and labour hours adding up to the piece cost and the profit" width="1536" height="639" loading="lazy">
+        <figcaption><strong>How the cost is worked out.</strong> Each cost shows its own calculation: materials with waste, labour hours and the profit.</figcaption>
+      </figure>
+      <figure>
+        <img src="order.jpg" alt="Order page with status buttons and a production bar split into cutting, assembly and ready" width="1536" height="639" loading="lazy">
+        <figcaption><strong>An order.</strong> Production updates the status on its own; the bar shows how many pieces are at each stage.</figcaption>
+      </figure>
+      <figure>
+        <img src="stock.jpg" alt="Stock page with counts for not enough, below minimum, negative and no price, and a list of materials with what will remain" width="1536" height="639" loading="lazy">
+        <figcaption><strong>Stock.</strong> What you have, what open orders need, what is on its way and what will remain.</figcaption>
+      </figure>
+      <figure>
+        <img src="orders.jpg" alt="Orders list with filters, delivery dates, totals and status tags" width="1536" height="639" loading="lazy">
+        <figcaption><strong>Orders.</strong> Open, late and ready at a glance, with import from Excel.</figcaption>
+      </figure>
+      <figure>
+        <img src="home.jpg" alt="Home screen with open orders, late orders and production counts" width="1536" height="695" loading="lazy">
+        <figcaption><strong>Home.</strong> The day's picture: open and late orders, deliveries and production.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="how">
+    <span class="label">How it was built</span>
+    <h2 id="how">Built with AI coding agents, held to written rules</h2>
+    <p class="quote">I am not a software developer. I start from the problem on the workshop floor, write a precise specification, let the AI agent write the code, and check the result myself before anything goes live.</p>
+    <div class="method">
+      <ul class="rules">
+        <li><strong>Each company sees only its own data</strong>Enforced inside the database with row-level security, with automated tests that prove no company can see another.</li>
+        <li><strong>Tests before every release</strong>Tests run on GitHub on every change; database changes ship with rollback scripts that the tests also run.</li>
+        <li><strong>Nothing is deleted by accident</strong>Destructive actions use Undo instead of confirmation dialogs, and records are archived or cancelled rather than deleted.</li>
+        <li><strong>Every decision written down</strong>A product plan with each phase, each decision and the owner's answer, so the next change starts from the same picture.</li>
+        <li><strong>Two languages everywhere</strong>All on-screen text lives in Greek and English files, and a test fails if one is missing.</li>
+      </ul>
+      <div>
+        <span class="label">Stack</span>
+        <div class="stack">
+          <span class="chip">React</span><span class="chip">Vite</span><span class="chip">TypeScript</span>
+          <span class="chip">Supabase · Postgres</span><span class="chip">Row-level security</span>
+          <span class="chip">Vercel</span><span class="chip">PWA</span><span class="chip">GitHub Actions</span>
+          <span class="chip">Stripe</span>
+        </div>
+        <p class="intro" style="margin-top:18px">Libraries for QR, barcode scanning and drag and drop are MIT-licensed and served from the app's own server. The job ticket's Code 128 is drawn by the app's own code.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="try">
+    <span class="label">Try it</span>
+    <h2 id="try">See it with your own eyes</h2>
+    <p class="intro">Sign up at <a href="https://benchio.vercel.app/welcome" target="_blank" rel="noopener">benchio.vercel.app</a> (14 days free, no card), then load the sample data with one click to get a ready-made workshop with customers, orders and stock.</p>
+  </section>
+
+  <section aria-labelledby="who">
+    <span class="label">About me</span>
+    <h2 id="who">Emmanouil (Manolis) Bikakis</h2>
+    <div class="contact" style="margin-top:18px">
+      <p>ERP and production systems specialist in Heraklion, Crete, Greece. About 20 years of work in accounting, imports, warehousing and store management; for the last 7 years responsible for my employers' business systems (SoftOne, Terra ERP, Pylon).</p>
+      <div class="row"><span class="label">LinkedIn</span><a href="https://www.linkedin.com/in/emmanouil-manolis-bikakis-4269b524a" target="_blank" rel="noopener">linkedin.com/in/emmanouil-manolis-bikakis-4269b524a</a></div>
+      <div class="row"><span class="label">Email</span><span id="mail">bikakis_manolis@yahoo.com</span><button class="copy" id="copybtn" type="button">Copy</button></div>
+    </div>
+  </section>
+
+  <footer>Benchio is a personal project, written from scratch. Sample data in the screens is invented.</footer>
+</div>
+
+<script>
+// Decorative job-ticket marks (not a real QR).
+(function () {
+  var qr = document.getElementById('qr');
+  var p = [1,1,1,0,1,0,1,1,1, 1,0,1,0,0,1,1,0,1, 1,1,1,0,1,0,1,1,1, 0,0,0,1,1,0,0,0,0, 1,0,1,1,0,1,0,1,1, 0,1,0,0,1,1,1,0,0, 1,1,1,0,0,1,0,1,0, 1,0,1,1,1,0,1,1,1, 1,1,1,0,1,0,1,0,1];
+  p.forEach(function (v) { var i = document.createElement('i'); if (!v) i.className = 'o'; qr.appendChild(i); });
+  var bars = document.getElementById('bars');
+  var w = [2,1,1,3,1,2,2,1,3,1,1,2,1,3,2,1,1,2,3,1,2,1,1,2];
+  w.forEach(function (n, k) { var b = document.createElement('b'); b.style.width = n + 'px'; if (k % 2) b.style.background = 'transparent'; bars.appendChild(b); });
+  var btn = document.getElementById('copybtn');
+  btn.addEventListener('click', function () {
+    var t = document.getElementById('mail').textContent;
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); };
+    var pick = function () { var r = document.createRange(); r.selectNodeContents(document.getElementById('mail')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+    try { navigator.clipboard.writeText(t).then(done, pick); } catch (e) { pick(); }
+  });
+})();
+</script>
+
+</body>
+</html>
